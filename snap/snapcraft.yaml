@@ -39,13 +39,13 @@ apps:
       # Required for ffmpeg libraries and acceleration
       - gpu
     plugs:
+      - camera
+      - hardware-observe
       - network
       - network-bind
-      - raw-usb
-      - hardware-observe
-      - serial-port
-      - camera
       - opengl
+      - raw-usb
+      - serial-port
 
 parts:
   octoprint:
@@ -62,8 +62,7 @@ parts:
       install -D -m 0755 \
         "$CRAFT_PART_SRC/start-octoprint.sh" \
         "$CRAFT_PART_INSTALL/bin/start-octoprint.sh"
-    stage-packages:
-      - ffmpeg
+    stage-packages: [ffmpeg]
     # The ffmpeg stage-package pulls in many optional codec/output backends that
     # nothing in the snap links against (text-art display via caca, JACK audio,
     # Theora, FFTW, Google Highway, CMU Flite speech synthesis, etc.). Drop them
