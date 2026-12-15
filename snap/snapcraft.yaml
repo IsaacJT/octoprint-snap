@@ -26,9 +26,6 @@ confinement: strict
 platforms:
   amd64:
   arm64:
-  ppc64el:
-  riscv64:
-  s390x:
 
 apps:
   octoprint:
