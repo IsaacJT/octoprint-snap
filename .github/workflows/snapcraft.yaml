@@ -6,6 +6,9 @@ name: build-snap
   push:
     branches:
       - main
+  schedule:
+    # Run weekly (Monday 03:00 UTC)
+    - cron: "0 3 * * 1"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,30 +16,36 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: Build snap on ${{ matrix.build-host.name }}
+    runs-on: ${{ matrix.build-host.value }}
+    strategy:
+      matrix:
+        build-host:
+          - name: Ubuntu 26.04 arm64
+            value: ubuntu-26.04-arm
+          - name: Ubuntu 26.04 amd64
+            value: ubuntu-26.04
     steps:
       # yamllint disable rule:line-length
-      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0  # v6.0.3
-      - name: Diagnostics
-        run: |
-          echo "::group::snapcraft version"
-          snapcraft version || true
-          echo "::endgroup::"
-          echo "::group::lxd/lxc version"
-          lxc version || true
-          echo "::endgroup::"
-          echo "::group::disk space"
-          df -h
-          echo "::endgroup::"
-      - uses: snapcore/action-build@d12445ae70c52b1ead8b8a0ac6635f0432af5c80  # v1.3.0
-        env:
-          SNAPCRAFT_ENABLE_DEVELOPER_DEBUG: "1"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - id: build
+        uses: canonical/craft-actions/snapcraft/pack@18dd03ef9a20ef330dd3ca7b264bd45c6b892e9e
       - name: Upload snapcraft logs on failure
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        # yamllint enable rule:line-length
         with:
-          name: snapcraft-log
+          name: snapcraft-log-${{ matrix.build-host.value }}
           path: ~/.local/state/snapcraft/log/
           if-no-files-found: warn
           retention-days: 14
+      - uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40  # v1.2.0
+        if: |
+          github.event_name == 'schedule' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.STORE_LOGIN }}
+          FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+        with:
+          snap: ${{ steps.build.outputs.snaps }}
+          release: edge
+# yamllint enable rule:line-length
